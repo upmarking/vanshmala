@@ -51,7 +51,7 @@ export const FeedList = ({ refreshTrigger, filterType = "all" }: FeedListProps) 
             const postIds = (data as any[]).map(p => p.id);
 
             // Batch-fetch reward counts for all posts
-            let rewardMap: Record<string, RewardCounts> = {};
+            const rewardMap: Record<string, RewardCounts> = {};
             if (postIds.length > 0) {
                 const { data: contribs } = await supabase
                     .from('post_contributions')
@@ -71,49 +71,54 @@ export const FeedList = ({ refreshTrigger, filterType = "all" }: FeedListProps) 
                 }
             }
 
-            const formattedPosts: FeedPost[] = await Promise.all(
-                (data as any[]).map(async (post) => {
-                    const rawLikes: FeedLike[] = Array.isArray(post.likes) ? post.likes : [];
-                    const rawComments: FeedComment[] = Array.isArray(post.comments) ? post.comments : [];
-                    const rawRsvps: FeedRsvp[] = Array.isArray(post.rsvps) ? post.rsvps : [];
 
-                    // Sort comments oldest-first
-                    rawComments.sort((a, b) =>
-                        new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
-                    );
+            // Extract all unique profile_ids from all comments across all posts
+            const allProfileIds = [...new Set((data as any[]).flatMap(post => {
+                const comments = Array.isArray(post.comments) ? post.comments : [];
+                return comments.map((c: any) => c.profile_id);
+            }))];
 
-                    // Collect unique profile_ids from comments to batch-fetch profile info
-                    const profileIds = [...new Set(rawComments.map(c => c.profile_id))];
-                    let profileMap: Record<string, { full_name: string | null; avatar_url: string | null }> = {};
+            const allProfilesMap: Record<string, { full_name: string | null; avatar_url: string | null }> = {};
 
-                    if (profileIds.length > 0) {
-                        const { data: profileData } = await supabase
-                            .from('profiles')
-                            .select('id, full_name, avatar_url')
-                            .in('id', profileIds);
+            if (allProfileIds.length > 0) {
+                // Batch-fetch profile info for all comments in one query
+                const { data: profileData } = await supabase
+                    .from('profiles')
+                    .select('id, full_name, avatar_url')
+                    .in('id', allProfileIds);
 
-                        if (profileData) {
-                            profileData.forEach((p: any) => {
-                                profileMap[p.id] = { full_name: p.full_name, avatar_url: p.avatar_url };
-                            });
-                        }
-                    }
+                if (profileData) {
+                    profileData.forEach((p: any) => {
+                        allProfilesMap[p.id] = { full_name: p.full_name, avatar_url: p.avatar_url };
+                    });
+                }
+            }
 
-                    // Attach profile info to each comment
-                    const enrichedComments: FeedComment[] = rawComments.map(c => ({
-                        ...c,
-                        profiles: profileMap[c.profile_id] ?? { full_name: null, avatar_url: null },
-                    }));
+            // Map results synchronously, eliminating the N+1 Promise.all query
+            const formattedPosts: FeedPost[] = (data as any[]).map((post) => {
+                const rawLikes: FeedLike[] = Array.isArray(post.likes) ? post.likes : [];
+                const rawComments: FeedComment[] = Array.isArray(post.comments) ? post.comments : [];
+                const rawRsvps: FeedRsvp[] = Array.isArray(post.rsvps) ? post.rsvps : [];
 
-                    return {
-                        ...post,
-                        likes: rawLikes,
-                        comments: enrichedComments,
-                        rsvps: rawRsvps,
-                        rewards: rewardMap[post.id] || undefined,
-                    } as FeedPost;
-                })
-            );
+                // Sort comments oldest-first
+                rawComments.sort((a, b) =>
+                    new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+                );
+
+                // Attach profile info to each comment
+                const enrichedComments: FeedComment[] = rawComments.map(c => ({
+                    ...c,
+                    profiles: allProfilesMap[c.profile_id] ?? { full_name: null, avatar_url: null },
+                }));
+
+                return {
+                    ...post,
+                    likes: rawLikes,
+                    comments: enrichedComments,
+                    rsvps: rawRsvps,
+                    rewards: rewardMap[post.id] || undefined,
+                } as FeedPost;
+            });
 
             setPosts(formattedPosts);
         } catch (error: any) {
