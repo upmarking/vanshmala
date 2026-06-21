@@ -1,3 +1,3 @@
-## 2024-05-16 - [React.memo in Recursive Tree Components]
-**Learning:** Highly recursive components like `TreeNode` in family tree visualizations suffer from catastrophic cascading re-renders if parent state changes (e.g., opening a dialog).
-**Action:** Always wrap recursive visual components in `React.memo()` and ensure handlers passed down to them are wrapped in `useCallback` to prevent deep reconciliation cycles.
+## 2024-05-19 - Recursive Tree Component Optimization
+**Learning:** `TreeNode` in `src/components/family-tree/TreeNode.tsx` is highly recursive. Handlers passed down like `handleAddRelative` and `handleViewProfile` in `src/pages/FamilyTree.tsx` and `src/pages/PublicTree.tsx` were causing unnecessary re-renders of the entire tree because they weren't fully stable or their props weren't correctly typed/memoized.
+**Action:** When working with recursive components like `TreeNode`, ensure all callbacks passed as props are wrapped in `useCallback` with stable dependencies. Use `React.memo` for the component itself and ensure the `displayName` is set. If fixing this bottleneck, remember to apply the optimization across all pages that use the recursive component, not just one.
