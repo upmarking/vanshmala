@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -58,7 +58,9 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const t = (en: string, hi: string) => {
+  // ⚡ Bolt: Wrapped 't' translation function in useCallback to prevent referential identity changes
+  // on every context render, which cascades down to prevent deep re-renders of components relying on context.
+  const t = useCallback((en: string, hi: string) => {
     if (language === 'en') return en;
     if (language === 'hi') return hi;
     
@@ -68,10 +70,12 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     
     // Default to English for others (ar, fa)
     return en;
-  };
+  }, [language]);
+
+  const contextValue = useMemo(() => ({ language, setLanguage, t }), [language, t]);
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={contextValue}>
       {children}
     </LanguageContext.Provider>
   );
