@@ -1,3 +1,5 @@
 ## 2024-05-16 - [React.memo in Recursive Tree Components]
 **Learning:** Highly recursive components like `TreeNode` in family tree visualizations suffer from catastrophic cascading re-renders if parent state changes (e.g., opening a dialog).
-**Action:** Always wrap recursive visual components in `React.memo()` and ensure handlers passed down to them are wrapped in `useCallback` to prevent deep reconciliation cycles.
+**Action:** Always wrap recursive visual components in `React.memo()` and ensure handlers passed down to them are wrapped in `useCallback` to prevent deep reconciliation cycles.## 2024-11-20 - Memoizing recursive node data derivation
+**Learning:** In recursive components (like family tree nodes) wrapped in React.memo, generating large derived arrays (like aggregating member and spouse children) inside the render body bypasses the memoization benefits and triggers O(N) recalculations on every cycle, because the reference identity of the generated array always changes. This becomes a major bottleneck for large DOM trees.
+**Action:** Wrap computationally expensive array generation inside useMemo in recursive components, ensuring the dependency array is strictly limited to the base data references, so the reference identity of the derived array remains stable across unrelated renders.
