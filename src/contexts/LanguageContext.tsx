@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
@@ -32,7 +32,8 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [profile?.language]);
 
-  const setLanguage = async (lang: Language) => {
+  // ⚡ Bolt: Wrapped in useCallback to prevent re-creating the function on every render
+  const setLanguage = useCallback(async (lang: Language) => {
     // Update local state and localStorage first for responsiveness
     setLanguageState(lang);
     localStorage.setItem('language', lang);
@@ -56,9 +57,10 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
         console.error('Failed to update language in Supabase:', err);
       }
     }
-  };
+  }, [user, refreshProfile]);
 
-  const t = (en: string, hi: string) => {
+  // ⚡ Bolt: Wrapped in useCallback to prevent re-creating the function on every render
+  const t = useCallback((en: string, hi: string) => {
     if (language === 'en') return en;
     if (language === 'hi') return hi;
     
@@ -68,10 +70,14 @@ export const LanguageProvider = ({ children }: { children: ReactNode }) => {
     
     // Default to English for others (ar, fa)
     return en;
-  };
+  }, [language]);
+
+  // ⚡ Bolt: Wrapped the context value in useMemo to prevent widespread cascading re-renders
+  // across the application when useAuth triggers a re-render in LanguageProvider.
+  const contextValue = useMemo(() => ({ language, setLanguage, t }), [language, setLanguage, t]);
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, t }}>
+    <LanguageContext.Provider value={contextValue}>
       {children}
     </LanguageContext.Provider>
   );
