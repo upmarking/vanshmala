@@ -1,7 +1,7 @@
 import { useLanguage } from '@/contexts/LanguageContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User, ChevronDown, MoreHorizontal, UserPlus, Heart } from 'lucide-react';
-import { useState, useRef, useEffect, useCallback, memo } from 'react';
+import { useState, useRef, useEffect, useCallback, memo, useMemo } from 'react';
 import { FamilyTreeNode, getGenerationName } from '@/utils/familyTreeUtils';
 import {
     DropdownMenu,
@@ -431,14 +431,16 @@ export const TreeNode = memo(({ member, depth = 0, onAddRelative, onViewProfile 
 
     const spouse = member.spouse as FamilyTreeNode | undefined;
 
+    // Memoize the array generation for recursive component performance
     // Combine children from both member and spouse, deduplicating
-    const combinedChildrenMap = new Map<string, FamilyTreeNode>();
-    (member.children || []).forEach(child => combinedChildrenMap.set(child.id, child));
-    if (spouse?.children) {
-        spouse.children.forEach(child => combinedChildrenMap.set(child.id, child));
-    }
-
-    const children = Array.from(combinedChildrenMap.values());
+    const children = useMemo(() => {
+        const combinedChildrenMap = new Map<string, FamilyTreeNode>();
+        (member.children || []).forEach(child => combinedChildrenMap.set(child.id, child));
+        if (spouse?.children) {
+            spouse.children.forEach(child => combinedChildrenMap.set(child.id, child));
+        }
+        return Array.from(combinedChildrenMap.values());
+    }, [member.children, spouse?.children]);
     const hasChildren = children.length > 0;
     const isVirtualRoot = member.id === '__virtual_root__';
 
