@@ -1,3 +1,5 @@
 ## 2024-05-16 - [React.memo in Recursive Tree Components]
 **Learning:** Highly recursive components like `TreeNode` in family tree visualizations suffer from catastrophic cascading re-renders if parent state changes (e.g., opening a dialog).
-**Action:** Always wrap recursive visual components in `React.memo()` and ensure handlers passed down to them are wrapped in `useCallback` to prevent deep reconciliation cycles.
+**Action:** Always wrap recursive visual components in `React.memo()` and ensure handlers passed down to them are wrapped in `useCallback` to prevent deep reconciliation cycles.## 2024-07-08 - [useMemo on React Context Values]
+**Learning:** Functions and values provided through React Contexts (like the `t` translation function and the context value object itself in `LanguageContext.tsx`) must be memoized using `useCallback` and `useMemo`. If they are not, every render of the Provider creates a new object/function reference, causing widespread, unpreventable cascading re-renders across all consumer components in the application, completely bypassing `React.memo()` optimizations on those consumers.
+**Action:** Always wrap context value objects in `useMemo` and context functions in `useCallback` when they are passed into a `Context.Provider`, especially in applications with deeply nested or recursive component trees.
